@@ -490,6 +490,24 @@ var parseTests = []parseTest{
 				NewStringExpr("a", noPos),
 				NewStringExpr("b", noPos), noPos), noPos))),
 	newParseTest(
+		"unary and binary expression",
+		`{{ not a and b }}{{ not "x#{y}" and b }}{{ -a ** b }}`,
+		mkModule(
+			NewPrintNode(
+				NewBinaryExpr(
+					NewUnaryExpr(OpUnaryNot, NewNameExpr("a", noPos), noPos),
+					OpBinaryAnd,
+					NewNameExpr("b", noPos), noPos), noPos),
+			NewPrintNode(
+				NewBinaryExpr(
+					NewUnaryExpr(OpUnaryNot,
+						NewBinaryExpr(NewStringExpr("x", noPos), OpBinaryConcat, NewNameExpr("y", noPos), noPos), noPos),
+					OpBinaryAnd,
+					NewNameExpr("b", noPos), noPos), noPos),
+			NewPrintNode(
+				NewUnaryExpr(OpUnaryNegative,
+					NewBinaryExpr(NewNameExpr("a", noPos), OpBinaryPower, NewNameExpr("b", noPos), noPos), noPos), noPos))),
+	newParseTest(
 		"is test grouped ternary",
 		"{{ (x is defined) ? 1 : 0 }}",
 		mkModule(NewPrintNode(

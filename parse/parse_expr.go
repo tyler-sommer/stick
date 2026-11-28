@@ -263,15 +263,28 @@ func (t *Tree) parseInnerExpr() (Expr, error) {
 		if !ok {
 			return nil, newUnexpectedTokenError(tok)
 		}
-		expr, err := t.parseExpr()
+		str := t.peekNonSpace().tokenType == tokenStringOpen
+		inner, err := t.parseInnerExpr()
 		if err != nil {
 			return nil, err
 		}
-		if v, ok := expr.(*TernaryIfExpr); ok {
-			v.Cond = NewUnaryExpr(op.Operator(), v.Cond, tok.Pos)
-			return v, nil
+		expr, err := t.parseOuterExpr(inner)
+		if err != nil {
+			return nil, err
 		}
-		return NewUnaryExpr(op.Operator(), expr, tok.Pos), nil
+		x := &expr
+		if v, ok := expr.(*TernaryIfExpr); ok {
+			x = &v.Cond
+		}
+		for !str || *x != inner {
+			v, ok := (*x).(*BinaryExpr)
+			if !ok || v.Op == OpBinaryPower || binaryOperators[v.Op].precedence >= op.precedence {
+				break
+			}
+			x = &v.Left
+		}
+		*x = NewUnaryExpr(op.Operator(), *x, tok.Pos)
+		return expr, nil
 
 	case tokenParensOpen:
 		inner, err := t.parseExpr()
