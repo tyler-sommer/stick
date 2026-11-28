@@ -140,6 +140,7 @@ func (t *Tree) parseOuterExpr(expr Expr) (Expr, error) {
 		}
 
 		var right Node
+		var tern *TernaryIfExpr
 		var err error
 		if op.op == OpBinaryIs || op.op == OpBinaryIsNot {
 			right, err = t.parseRightTestOperand(nil)
@@ -156,6 +157,10 @@ func (t *Tree) parseOuterExpr(expr Expr) (Expr, error) {
 			right, err = t.parseExpr()
 			if err != nil {
 				return nil, err
+			}
+			if v, ok := right.(*TernaryIfExpr); ok {
+				tern = v
+				right = v.Cond
 			}
 			if v, ok := right.(*BinaryExpr); ok {
 				nxop := binaryOperators[v.Op]
@@ -180,11 +185,20 @@ func (t *Tree) parseOuterExpr(expr Expr) (Expr, error) {
 					}
 					res := NewBinaryExpr(expr, op.Operator(), target.Left, expr.Start())
 					target.Left = res
+					if tern != nil {
+						tern.Cond = v
+						return tern, nil
+					}
 					return v, nil
 				}
 			}
 		}
-		return NewBinaryExpr(expr, op.Operator(), right, expr.Start()), nil
+		res := NewBinaryExpr(expr, op.Operator(), right, expr.Start())
+		if tern != nil {
+			tern.Cond = res
+			return tern, nil
+		}
+		return res, nil
 
 	default:
 		t.backup()
@@ -249,11 +263,28 @@ func (t *Tree) parseInnerExpr() (Expr, error) {
 		if !ok {
 			return nil, newUnexpectedTokenError(tok)
 		}
-		expr, err := t.parseExpr()
+		str := t.peekNonSpace().tokenType == tokenStringOpen
+		inner, err := t.parseInnerExpr()
 		if err != nil {
 			return nil, err
 		}
-		return NewUnaryExpr(op.Operator(), expr, tok.Pos), nil
+		expr, err := t.parseOuterExpr(inner)
+		if err != nil {
+			return nil, err
+		}
+		x := &expr
+		if v, ok := expr.(*TernaryIfExpr); ok {
+			x = &v.Cond
+		}
+		for !str || *x != inner {
+			v, ok := (*x).(*BinaryExpr)
+			if !ok || v.Op == OpBinaryPower || binaryOperators[v.Op].precedence >= op.precedence {
+				break
+			}
+			x = &v.Left
+		}
+		*x = NewUnaryExpr(op.Operator(), *x, tok.Pos)
+		return expr, nil
 
 	case tokenParensOpen:
 		inner, err := t.parseExpr()

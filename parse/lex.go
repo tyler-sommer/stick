@@ -295,7 +295,7 @@ func (l *lexer) tryLexOperator() bool {
 	} else if op == "%" {
 		// Ensure this is not a tag close token "%}".
 		// Go's regexp engine does not support negative lookahead.
-		if l.input[l.pos+1:l.pos+2] == "}" {
+		if l.pos+2 <= len(l.input) && l.input[l.pos+1:l.pos+2] == "}" {
 			return false
 		}
 	} else if isAlpha(op) {
@@ -306,7 +306,7 @@ func (l *lexer) tryLexOperator() bool {
 		if (l.pos+lenOp+1) <= len(l.input) && l.input[l.pos+lenOp:l.pos+lenOp+1] != " " {
 			return false
 		}
-	} else if op == delimTrimWhitespace {
+	} else if op == delimTrimWhitespace && l.pos+3 <= len(l.input) {
 		switch l.input[l.pos+1 : l.pos+3] {
 		case delimClosePrint, delimCloseTag:
 			return false

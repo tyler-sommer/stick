@@ -36,6 +36,8 @@ var parseTests = []parseTest{
 	newErrorTest("unclosed block", "{% block test %}", `unclosed tag "block" starting on line 1, column 3`),
 	newErrorTest("unclosed if", "{% if test %}", `unclosed tag "if" starting on line 1, column 3`),
 	newErrorTest("unexpected end (function call)", "{{ func('arg1'", `unexpected end of input on line 1, column 14`),
+	newErrorTest("unexpected end (unary operator)", "{{ -", `unexpected end of input on line 1, column 4`),
+	newErrorTest("unexpected end (binary operator)", "{{ a %", `unexpected end of input on line 1, column 6`),
 	newErrorTest("unclosed parenthesis", "{{ func(arg1 }}", `expected one of [PUNCTUATION, PARENS_CLOSE], got "ERROR" on line 1, column 13`),
 	newErrorTest("unexpected punctuation", "{{ func(arg1? arg2) }}", `expected "PUNCTUATION", got "PARENS_CLOSE"`),
 
@@ -482,6 +484,32 @@ var parseTests = []parseTest{
 					NewNumberExpr("1", noPos),
 					NewNumberExpr("0", noPos), noPos), noPos))),
 	newParseTest(
+		"unary not and ternary",
+		"{{ not y ? 'a' : 'b' }}",
+		mkModule(NewPrintNode(
+			NewTernaryIfExpr(
+				NewUnaryExpr(OpUnaryNot, NewNameExpr("y", noPos), noPos),
+				NewStringExpr("a", noPos),
+				NewStringExpr("b", noPos), noPos), noPos))),
+	newParseTest(
+		"unary and binary expression",
+		`{{ not a and b }}{{ not "x#{y}" and b }}{{ -a ** b }}`,
+		mkModule(
+			NewPrintNode(
+				NewBinaryExpr(
+					NewUnaryExpr(OpUnaryNot, NewNameExpr("a", noPos), noPos),
+					OpBinaryAnd,
+					NewNameExpr("b", noPos), noPos), noPos),
+			NewPrintNode(
+				NewBinaryExpr(
+					NewUnaryExpr(OpUnaryNot,
+						NewBinaryExpr(NewStringExpr("x", noPos), OpBinaryConcat, NewNameExpr("y", noPos), noPos), noPos),
+					OpBinaryAnd,
+					NewNameExpr("b", noPos), noPos), noPos),
+			NewPrintNode(
+				NewUnaryExpr(OpUnaryNegative,
+					NewBinaryExpr(NewNameExpr("a", noPos), OpBinaryPower, NewNameExpr("b", noPos), noPos), noPos), noPos))),
+	newParseTest(
 		"is test grouped ternary",
 		"{{ (x is defined) ? 1 : 0 }}",
 		mkModule(NewPrintNode(
@@ -493,6 +521,17 @@ var parseTests = []parseTest{
 						NewTestExpr("defined", nil, noPos), noPos), noPos),
 				NewNumberExpr("1", noPos),
 				NewNumberExpr("0", noPos), noPos), noPos))),
+	newParseTest(
+		"binary expression and ternary",
+		"{{ 1 == 1 ? 'foo<br />' : '' }}",
+		mkModule(NewPrintNode(
+			NewTernaryIfExpr(
+				NewBinaryExpr(
+					NewNumberExpr("1", noPos),
+					OpBinaryEqual,
+					NewNumberExpr("1", noPos), noPos),
+				NewStringExpr("foo<br />", noPos),
+				NewStringExpr("", noPos), noPos), noPos))),
 }
 
 func nodeEqual(a, b Node) bool {
