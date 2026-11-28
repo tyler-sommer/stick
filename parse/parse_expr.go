@@ -267,6 +267,10 @@ func (t *Tree) parseInnerExpr() (Expr, error) {
 		if err != nil {
 			return nil, err
 		}
+		if v, ok := expr.(*TernaryIfExpr); ok {
+			v.Cond = NewUnaryExpr(op.Operator(), v.Cond, tok.Pos)
+			return v, nil
+		}
 		return NewUnaryExpr(op.Operator(), expr, tok.Pos), nil
 
 	case tokenParensOpen:

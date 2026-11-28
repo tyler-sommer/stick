@@ -482,6 +482,14 @@ var parseTests = []parseTest{
 					NewNumberExpr("1", noPos),
 					NewNumberExpr("0", noPos), noPos), noPos))),
 	newParseTest(
+		"unary not and ternary",
+		"{{ not y ? 'a' : 'b' }}",
+		mkModule(NewPrintNode(
+			NewTernaryIfExpr(
+				NewUnaryExpr(OpUnaryNot, NewNameExpr("y", noPos), noPos),
+				NewStringExpr("a", noPos),
+				NewStringExpr("b", noPos), noPos), noPos))),
+	newParseTest(
 		"is test grouped ternary",
 		"{{ (x is defined) ? 1 : 0 }}",
 		mkModule(NewPrintNode(
