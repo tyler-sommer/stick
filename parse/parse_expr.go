@@ -140,6 +140,7 @@ func (t *Tree) parseOuterExpr(expr Expr) (Expr, error) {
 		}
 
 		var right Node
+		var tern *TernaryIfExpr
 		var err error
 		if op.op == OpBinaryIs || op.op == OpBinaryIsNot {
 			right, err = t.parseRightTestOperand(nil)
@@ -156,6 +157,10 @@ func (t *Tree) parseOuterExpr(expr Expr) (Expr, error) {
 			right, err = t.parseExpr()
 			if err != nil {
 				return nil, err
+			}
+			if v, ok := right.(*TernaryIfExpr); ok {
+				tern = v
+				right = v.Cond
 			}
 			if v, ok := right.(*BinaryExpr); ok {
 				nxop := binaryOperators[v.Op]
@@ -180,11 +185,20 @@ func (t *Tree) parseOuterExpr(expr Expr) (Expr, error) {
 					}
 					res := NewBinaryExpr(expr, op.Operator(), target.Left, expr.Start())
 					target.Left = res
+					if tern != nil {
+						tern.Cond = v
+						return tern, nil
+					}
 					return v, nil
 				}
 			}
 		}
-		return NewBinaryExpr(expr, op.Operator(), right, expr.Start()), nil
+		res := NewBinaryExpr(expr, op.Operator(), right, expr.Start())
+		if tern != nil {
+			tern.Cond = res
+			return tern, nil
+		}
+		return res, nil
 
 	default:
 		t.backup()

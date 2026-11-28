@@ -493,6 +493,17 @@ var parseTests = []parseTest{
 						NewTestExpr("defined", nil, noPos), noPos), noPos),
 				NewNumberExpr("1", noPos),
 				NewNumberExpr("0", noPos), noPos), noPos))),
+	newParseTest(
+		"binary expression and ternary",
+		"{{ 1 == 1 ? 'foo<br />' : '' }}",
+		mkModule(NewPrintNode(
+			NewTernaryIfExpr(
+				NewBinaryExpr(
+					NewNumberExpr("1", noPos),
+					OpBinaryEqual,
+					NewNumberExpr("1", noPos), noPos),
+				NewStringExpr("foo<br />", noPos),
+				NewStringExpr("", noPos), noPos), noPos))),
 }
 
 func nodeEqual(a, b Node) bool {
